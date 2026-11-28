@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plant Habitat greenhouse 3D walkthrough</title>
+<style>
+:root{--bg:#f2f6ee;--ink:#10241b;--mut:#4d6157;--g:#0f3d2e;--acc:#c8dc4a;--line:#dbe4d6;--card:#fff;--on:#fff;--ok:#2f7d32;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1a13;--ink:#e8f0e4;--mut:#9db3a5;--g:#c8dc4a;--line:#22392d;--card:#12271c;--on:#0c1a13;--ok:#7fd17f;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#0c1a13;--ink:#e8f0e4;--mut:#9db3a5;--g:#c8dc4a;--line:#22392d;--card:#12271c;--on:#0c1a13;--ok:#7fd17f;--bad:#ff8a80}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#top{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#top b{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:14px}
+#tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer}
+#tabs button{border:0;background:none;min-height:34px;padding:0 12px}
+#tabs .on,.p,button.on{background:var(--g);color:var(--on);border-color:var(--g)}
+button:disabled{opacity:.4}
+#sheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:40vh;overflow:auto;background:var(--card);background:color-mix(in srgb,var(--card) 94%,transparent);border:1px solid var(--line);border-radius:16px;padding:12px 14px;z-index:5}
+@media(min-width:760px){#sheet{left:auto;width:410px;right:16px;bottom:16px;max-height:calc(100vh - 90px)}}
+#sheet.min #tx,#sheet.min #chips,#sheet.min #rd,#sheet.min #sim{display:none!important}
+#sheet.min h2{margin:4px 0 8px;font-size:16px}
+#hd{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px}
+h2{margin:6px 0 2px;font-size:19px}#tx{margin:0 0 8px;color:var(--mut)}
+#chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.ch{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px}.ch.on{background:var(--g);color:var(--on);border-color:var(--g)}.ch.bad{color:var(--bad);border-color:var(--bad)}
+#rd{font-size:12px;color:var(--mut);margin:0 0 8px;font-variant-numeric:tabular-nums}
+#nav,#btns{display:flex;gap:8px}#nav button{flex:1}#btns{flex-wrap:wrap;margin-top:6px}#btns button{min-height:34px;padding:0 10px;font-size:13px}
+.sl{display:grid;grid-template-columns:1fr auto;font-size:13px;margin-top:6px}.sl input{grid-column:1/3;width:100%;accent-color:var(--g)}
+#tip{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);max-width:88vw;background:var(--g);color:var(--on);padding:8px 12px;border-radius:12px;font-size:13px;z-index:6;display:none}
+.hide{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="top"><b>Plant Habitat greenhouse</b><div id="tabs"><button class="on">Build</button><button>Flow</button><button>Simulate</button></div>
+<div style="display:flex;gap:6px"><span id="walk" class="hide" style="display:flex;gap:6px"><button id="wl" aria-label="Walk left">◀</button><button id="wr" aria-label="Walk right">▶</button></span><button id="pov">Inside view</button></div></div>
+<div id="tip"></div>
+<div id="sheet">
+<div id="hd"><span id="cnt"></span><span style="display:flex;gap:6px"><button id="col">Hide details</button><button id="nar">Narrate</button><button id="auto">Auto-play</button></span></div>
+<h2 id="ti"></h2><p id="tx"></p><div id="chips"></div>
+<p id="rd" class="hide"></p>
+<div id="sim" class="hide"></div>
+<div id="nav"><button id="pv">Back</button><button id="nx" class="p">Next</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+if(!window.THREE||!THREE.OrbitControls){$('#tx').textContent='The 3D engine could not load. Check your connection and reload.';return}
+const R=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,200),ctl=new THREE.OrbitControls(cam,R.domElement);
+ctl.enableDamping=true;ctl.maxPolarAngle=1.5;ctl.minDistance=3;ctl.maxDistance=60;
+sc.add(new THREE.HemisphereLight(0xdff0ff,0x7a8f6a,.7));
+const sun=new THREE.DirectionalLight(0xfff3dc,1.05);sun.position.set(8,14,6);sun.shadow.bias=-.0004;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sun.shadow.camera.updateProjectionMatrix();sc.add(sun);
+const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t};
+const rnd=(()=>{let q=7;return()=>(q=(q*16807)%2147483647)/2147483647})();
+const woodT=cv(64,256,(x,w,h)=>{x.fillStyle='#e8e0d4';x.fillRect(0,0,w,h);for(let i=0;i<70;i++){x.fillStyle=`rgba(90,60,30,${.05+rnd()*.12})`;x.fillRect(rnd()*w,0,1+rnd()*2,h)}});
+const grassT=cv(128,128,(x,w,h)=>{x.fillStyle='#8fb878';x.fillRect(0,0,w,h);for(let i=0;i<1400;i++){x.fillStyle=`hsla(${85+rnd()*35},45%,${35+rnd()*30}%,.5)`;x.fillRect(rnd()*w,rnd()*h,1+rnd()*2,2+rnd()*3)}});
+const concT=cv(128,128,(x,w,h)=>{x.fillStyle='#d9d9d4';x.fillRect(0,0,w,h);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,255,255'},${rnd()*.08})`;x.fillRect(rnd()*w,rnd()*h,2,2)}});
+grassT.repeat.set(30,30);concT.repeat.set(4,3);
+const mt=(c,o)=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o||{}));if(c===0xb78a4e&&!m.map)m.map=woodT;return m};
+const G={};
+const grp=n=>{const g=new THREE.Group();g.userData={p:0,tp:0,ms:[]};G[n]=g;sc.add(g);return g};
+const put=(g,m,x,y,z,i)=>{m.position.set(x,y,z);m.castShadow=true;if(i)m.userData.info=i;g.add(m);g.userData.ms.push(m);return m};
+const bx=(g,w,h,d,c,x,y,z,i,o)=>put(g,new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mt(c,o)),x,y+h/2,z,i);
+const cy=(g,r,h,c,x,y,z,i)=>put(g,new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),mt(c)),x,y+h/2,z,i);
+const sp=(g,r,c,x,y,z,i)=>put(g,new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mt(c)),x,y,z,i);
+const curve=a=>{const p=new THREE.CurvePath();for(let i=1;i<a.length;i++)p.add(new THREE.LineCurve3(a[i-1],a[i]));return p};
+const tube=(g,a,r,c)=>{const p=curve(a);g.add(new THREE.Mesh(new THREE.TubeGeometry(p,a.length*6,r,6),mt(c)));return p};
+const pts=(n,c,s)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:c,size:s,transparent:true,opacity:.9}));p.frustumCulled=false;p.visible=false;sc.add(p);return p};
+const setp=(p,i,v)=>p.geometry.attributes.position.setXYZ(i,v.x,v.y,v.z);
+const upd=p=>{p.geometry.attributes.position.needsUpdate=true};
+// ground
+const gm=mt(0xffffff,{map:grassT,roughness:1}),ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),gm);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;sc.add(ground);
+const slab=new THREE.Mesh(new THREE.BoxGeometry(12.6,.06,8.6),mt(0xffffff,{map:concT}));slab.position.y=.03;slab.receiveShadow=true;sc.add(slab);
+const env=new THREE.Group();sc.add(env);
+const tree=(x,z,q)=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(.12*q,.18*q,1.6*q,8),mt(0x6b4a2b));t.position.set(x,.8*q,z);t.castShadow=true;env.add(t);[[0,2.2,0,1],[.5,1.8,.2,.7],[-.4,1.9,-.3,.75]].forEach(([a,b,c,rr])=>{const l=new THREE.Mesh(new THREE.SphereGeometry(rr*q,12,10),mt(0x3f7d4a,{roughness:1}));l.position.set(x+a*q,b*q,z+c*q);l.castShadow=true;env.add(l)})};
+[[-10,-6,1.3],[-11,5,1.1],[10.5,-7,1.4],[11.5,6,1],[-3,-9,1.2],[5,-9.5,1.5]].forEach(a=>tree(...a));
+const path=new THREE.Mesh(new THREE.PlaneGeometry(2.2,14),mt(0xffffff,{map:concT,roughness:1}));path.rotation.x=-Math.PI/2;path.position.set(1,.02,11);path.receiveShadow=true;env.add(path);
+// frame
+const WD=0xb78a4e,F=grp('frame'),th=Math.atan2(1.2,4),L=Math.hypot(4,1.2);
+for(const x of[-6,-3,0,3,6])for(const z of[-4,4])bx(F,.14,3.2,.14,WD,x,0,z,'Frame post: bamboo or steel');
+for(const x of[-6,0,6])bx(F,.14,4.4,.14,WD,x,0,0,'Ridge post');
+for(const z of[-4,4])bx(F,12.2,.1,.1,WD,0,3.15,z);
+bx(F,12.2,.1,.1,WD,0,4.35,0);
+for(const x of[-6,-3,0,3,6])for(const s of[-1,1]){const r=bx(F,.08,.08,L,WD,x,3.76,s*2);r.rotation.x=s*th}
+// roof and nets
+const nt=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.strokeStyle='#1e5a32';x.lineWidth=2;x.strokeRect(0,0,32,32);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})();
+const RF=grp('roof'),rm=[];
+const plane=(w,h,x,y,z,rx,ry)=>{const t=nt.clone();t.needsUpdate=true;t.repeat.set(w*2,h*2);const m=new THREE.MeshLambertMaterial({color:0x4a9a60,map:t,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});rm.push(m);const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx,ry||0,0);o.userData.info='Shade net: cuts heat and protects the plants from heavy rain';RF.add(o)};
+plane(12,L,0,3.8,-2,-Math.PI/2-th);plane(12,L,0,3.8,2,-Math.PI/2+th);plane(12,3.2,0,1.6,-4,0);plane(8,3.2,-6,1.6,0,0,Math.PI/2);
+// tables
+const T=grp('tables'),ROWS=[1,2.9,4.8],PC=[0x5fae4a,0x8fd16a,0xa3425a,0x3c8c46],RZ=ROWS.map(y0=>y0+.65-4);
+const wtex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=8;const x=c.getContext('2d');x.fillStyle='#4fb3ff';x.fillRect(0,0,64,8);x.fillStyle='#bfe6ff';x.fillRect(8,2,22,2);x.fillRect(40,5,16,2);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(6,1);return t})();
+const pm=new THREE.InstancedMesh(new THREE.SphereGeometry(.2,12,8),mt(0xffffff,{roughness:.7}),78),pm2=new THREE.InstancedMesh(new THREE.SphereGeometry(.14,10,8),mt(0xffffff,{roughness:.7}),78),pp=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.09,.16,10),mt(0xf2f2ee),78),dm=new THREE.Object3D(),cl=new THREE.Color();let k=0;
+ROWS.forEach((y0,r)=>{const z=RZ[r];
+bx(T,7.8,.15,1.3,0xe9efe5,.9,.85,z,'Table-type bed: plants sit in net pots while nutrient water flows past the roots');
+for(const lx of[-2.85,.9,4.55])for(const dz of[-.55,.55])bx(T,.09,.85,.09,0xa0a096,lx,0,z+dz,undefined,{metalness:.7,roughness:.35});
+const w=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1),new THREE.MeshLambertMaterial({map:wtex,transparent:true,opacity:.85}));w.rotation.x=-Math.PI/2;w.position.set(.9,1.01,z);T.add(w);
+for(let i=0;i<13;i++)for(let j=0;j<2;j++){const px=-2.65+i*.58,pz=z+(j?.25:-.25),q=.85+rnd()*.35;dm.rotation.set(0,rnd()*6,0);dm.position.set(px,1.2,pz);dm.scale.set(1.15*q,.5*q,1.15*q);dm.updateMatrix();pm.setMatrixAt(k,dm.matrix);pm.setColorAt(k,cl.setHex(PC[(i+j+r)%5==0?2:(i+r)%2?0:1]));dm.position.set(px+.02,1.3,pz);dm.scale.set(.9*q,.65*q,.9*q);dm.updateMatrix();pm2.setMatrixAt(k,dm.matrix);pm2.setColorAt(k,cl.offsetHSL(0,0,.07));dm.rotation.set(0,0,0);dm.position.set(px,1.08,pz);dm.scale.set(1,1,1);dm.updateMatrix();pp.setMatrixAt(k,dm.matrix);k++}});
+pm.instanceColor.needsUpdate=true;pm2.instanceColor.needsUpdate=true;[pm,pm2,pp].forEach(m=>{m.castShadow=true;m.userData.info='Lettuce, basil and arugula in net pots';T.add(m)});
+// tank, pump and piping
+const K=grp('tank');
+bx(K,1.4,1.3,1.6,0xc8e1f0,-5,0,2.8,'Reservoir: holds the nutrient solution. A float switch watches the level',{transparent:true,opacity:.28,depthWrite:false});
+const tw=bx(K,1.3,1,1.5,0x4a96dc,-5,.02,2.8);tw.material.transparent=true;tw.material.opacity=.8;
+bx(K,.5,.4,.4,0x2f6f9f,-3.7,0,3.4,'Water pump: lifts nutrient solution to the tables');
+tube(K,[V(-4.3,.3,3.4),V(-3.9,.3,3.4)],.05,0x3a7ca5);
+const PS=tube(K,[V(-3.7,.4,3.4),V(-3.7,.55,3.4),V(5.2,.55,3.4),V(5.2,1,3.4),V(5.2,1,RZ[0])],.05,0x3a7ca5);
+const PR=tube(K,[V(-3.2,.6,RZ[0]),V(-3.2,.6,2.8),V(-4.3,.6,2.8)],.05,0x6b8e9b);
+const FLOWS=[PS,PR];
+RZ.forEach(z=>{tube(K,[V(5.2,1,z),V(4.7,1,z)],.04,0x3a7ca5);tube(K,[V(-3,.95,z),V(-3.2,.95,z),V(-3.2,.6,z)],.04,0x6b8e9b);FLOWS.push(curve([V(4.7,1.03,z),V(-3,1.03,z)]))});
+// dosing unit
+const D=grp('dosing'),DX=[-5.6,-5.1,-4.6],DC=[0xd9534f,0x4a7fd9,0xe5c24a],DN=['Nutrient A','Nutrient B','pH-down'],dled=[];
+bx(D,1.7,.1,.6,0xa0a096,-5.1,.5,.9,'Dosing shelf');
+for(const x of[-5.9,-4.3])for(const z of[.7,1.1])bx(D,.06,.5,.06,0xa0a096,x,0,z);
+DX.forEach((x,i)=>{cy(D,.17,.4,DC[i],x,.6,.9,'Dosing pump with bottle: '+DN[i]);dled.push(sp(D,.045,0x333333,x,1.08,.9));
+tube(D,[V(x,1.0,.9),V(x,1.65,.9),V(-5+(x+5)*.3,1.65,2.4),V(-5+(x+5)*.3,1.3,2.4)],.025,DC[i])});
+// control box
+const B=grp('box');
+for(const x of[-5.85,-5.35])bx(B,.06,1,.06,0xa0a096,x,0,-.6);
+bx(B,.7,.9,.3,0x22332a,-5.6,1,-.6,'Control box: ESP32 board and relays switch every load');
+for(let i=0;i<4;i++)bx(B,.5,.12,.02,i?0x2f7d32:0x1a73c8,-5.6,1.1+i*.17,-.44,i?'Relay board':'ESP32 board');
+const led=sp(B,.05,0x7fff7f,-5.35,1.8,-.43,'Status light');
+// sensors
+const S0=grp('sensors');
+cy(S0,.03,2,0x666666,-.5,0,-3.4);bx(S0,.3,.25,.2,0xf0f0f0,-.5,2,-3.4,'Air sensor (DHT22): temperature and humidity');
+cy(S0,.04,1.2,0x7a4fc8,-5.3,.5,2.5,'pH probe');cy(S0,.04,1.2,0xc8884f,-4.9,.5,2.5,'TDS probe: nutrient strength');
+cy(S0,.03,1,0x2e7d32,-4.7,.6,3.3,'Water temperature probe');
+cy(S0,.02,.7,0x999999,-5.6,.6,3.2);sp(S0,.09,0xff7043,-5.6,.85,3.2,'Float switch: watches the tank level');
+// fan, mist, sprinkler, camera
+const FN=grp('fan');
+bx(FN,.25,1.2,1.2,0x555555,5.85,1.3,-1.2,'Exhaust fan: switched on when the air is too hot');
+const blades=new THREE.Group();blades.position.set(5.99,1.9,-1.2);FN.add(blades);
+for(let i=0;i<4;i++){const pv=new THREE.Group();pv.rotation.x=i*Math.PI/2;const b=new THREE.Mesh(new THREE.BoxGeometry(.03,.5,.16),mt(0xdddddd));b.position.y=.28;pv.add(b);blades.add(pv)}
+const MS=grp('mist'),NZ=[[],[]],NP=[[-1.4,0x7fb8d9],[.5,0x5a7f99]];
+NP.forEach(([z,c],j)=>{tube(MS,[V(-3.4,.3,z),V(-3.4,3,z),V(5,3,z)],.03,c);for(let x=-2.6;x<=4.7;x+=1.3){sp(MS,.06,0x333333,x,2.95,z);NZ[j].push([x,z])}});
+bx(MS,.25,.3,.25,0x333333,-3.4,0,-1.4,'Mist valve');bx(MS,.25,.3,.25,0x333333,-3.4,0,.5,'Sprinkler valve');
+bx(MS,.3,.22,.3,0x333333,5.5,2.85,3.75,'Weatherproof camera: watch the plants from your phone');sp(MS,.07,0x4a7fd9,5.38,2.95,3.6);
+// wifi and phone app
+const WF=grp('wifi'),CC=V(-5.5,6.3,-3.5);
+[[0,0,0,.6],[.6,-.1,.1,.5],[-.6,-.1,0,.5],[.25,.25,0,.45],[-.3,.2,.1,.4]].forEach(([x,y,z,r])=>sp(WF,r,0xffffff,CC.x+x,CC.y+y,CC.z+z,'Website server: stores readings and relays commands'));
+const L1=tube(WF,[V(-5.6,1.95,-.6),V(-5.6,5.6,-.6),V(-5.5,5.7,-3.2)],.02,0x2aa198);
+const L2=tube(WF,[CC,V(2,7.2,-3.5),V(8,5.5,0),V(8,2.4,2.5)],.02,0x2aa198);
+const ph=bx(WF,.7,1.2,.08,0x1c1c1c,8,1.5,2.5,'Phone app: see readings, switch loads, change targets');ph.rotation.y=.3;
+const scr=new THREE.Mesh(new THREE.PlaneGeometry(.6,1.05),new THREE.MeshBasicMaterial({color:0x2fa84f}));scr.position.set(0,0,.05);ph.add(scr);
+const dots=[sp(WF,.09,0xc8dc4a,0,0,0),sp(WF,.09,0xc8dc4a,0,0,0)];
+// particles
+const NF=14,fpts=pts(NF*FLOWS.length,0x9fe0ff,.09),mist=pts(160,0xffffff,.07),spray=pts(120,0x6fc3ff,.1);
+// ---- state and rules ----
+const S={t:27.2,h:67,ph:6.2,tds:640,pump:1,fan:0,mist:0,spr:0,dose:'',auto:0};
+const BASE={t:27.2,h:67,ph:6.2,tds:640};
+function rules(){if(!S.auto)return;
+if(S.t>30)S.fan=1;else if(S.t<28)S.fan=0;
+if(S.h<60)S.mist=1;else if(S.h>=65)S.mist=0;
+S.dose=S.ph>6.5?'pH-down':S.tds<560?'A + B':''}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function physics(dt){S.t=clamp(S.t+(S.fan?-.35:.06)*dt,18,38);S.h=clamp(S.h+(S.mist?2:-.12)*dt,30,90);
+S.ph=clamp(S.ph+(S.dose==='pH-down'?-.06:.004)*dt,5,8);S.tds=clamp(S.tds+(S.dose==='A + B'?10:-.4)*dt,300,900)}
+// ---- content ----
+const BUILD=[
+{t:'1. Structure',x:'A frame, gable roof and shade net protect the plants from harsh sun and heavy rain.',g:['frame','roof'],chip:'Frame, roof and shade net',c:[[11,8,12],[0,2,0]]},
+{t:'2. Table-type growing tables',x:'Three raised tables carry lettuce, basil and arugula in flowing nutrient water.',g:['tables'],chip:'3 table-type growing tables',c:[[7,6,9],[.9,1,-.4]]},
+{t:'3. Reservoir, pump and piping',x:'The pump lifts nutrient solution from the reservoir to the tables. It drains back by gravity.',g:['tank'],chip:'Reservoir, pump and piping',c:[[0,5,11],[-1,.8,2.2]]},
+{t:'4. Dosing unit',x:'Three small dosing pumps add nutrient A, nutrient B and pH-down to the reservoir.',g:['dosing'],chip:'Dosing: A, B, pH-down',c:[[-2,4,7],[-5,1,1.6]]},
+{t:'5. Control box',x:'An ESP32 board drives relays that switch the pump, dosers, fan, mist and sprinkler.',g:['box'],chip:'Control box: ESP32 + relays',c:[[-1,4,5],[-5.6,1.4,-.4]]},
+{t:'6. Sensors',x:'Air temperature and humidity, water temperature, pH, TDS and tank level are read all the time.',g:['sensors'],chip:'Sensors: air, water, pH, TDS, level',c:[[2,5,9],[-2.5,1.5,.5]]},
+{t:'7. Cooling, misting, sprinkler and camera',x:'Exhaust fan, overhead mist and sprinkler lines, and a weatherproof camera.',g:['fan','mist'],chip:'Fan, mist, sprinkler, camera',c:[[10,7,10],[1,2.5,0]]},
+{t:'8. WiFi and phone app',x:'The ESP32 sends readings to the website server over WiFi. The phone app shows them and sends commands.',g:['wifi'],chip:'WiFi link to the phone app',c:[[13,9,15],[1,3,0]]}];
+const GS={frame:0,roof:0,tables:1,tank:2,dosing:3,box:4,sensors:5,fan:6,mist:6,wifi:7};
+const STG=['Sense','Decide','Act','Report'];
+const FLOW=[
+{t:'3a. Water circulation',x:'The pump moves nutrient solution through the tables and back to the reservoir.',s:['Probes and sensors read every 5 s','ESP32 compares readings with targets','Relay board switches the loads','Readings go to the phone app'],act:'tank',c:[[3,6,12],[0,1,1]]},
+{t:'3b. Heat control',x:'Air above 30 °C switches the exhaust fan on. Below 28 °C it switches off.',s:['Air temperature 31.0 °C (DHT22)','Above 30 °C fan ON. Below 28 °C OFF','Relay 19 switches the exhaust fan','Fan state shows in the app'],v:{t:31},w:{t:28.4},fan:1,act:'fan',c:[[12,6,6],[3,2,-1]]},
+{t:'3c. Humidity control',x:'Humidity under 60 % triggers a short misting burst, then the system re-checks.',s:['Humidity 58 % (DHT22)','Below 60 %: 10 s mist burst','Relay 17 opens the mist valve','Humidity recovers, app updates'],v:{h:58},w:{h:70},mist:1,act:'mist',c:[[8,8,10],[0,2.5,-1]]},
+{t:'3d. pH control',x:'pH above 6.5 gets one small pH-down dose, then a 5 minute wait and re-measure.',s:['pH 6.76 (pH probe)','Above 6.5: one pH-down dose','Relay 23 runs the dosing pump','Wait 5 min, then re-measure'],v:{ph:6.76},w:{ph:6.3},dose:'pH-down',act:'dosing',c:[[-2,5,9],[-5,1,1.5]]},
+{t:'3e. Nutrient dosing',x:'Low TDS gets nutrient A, then nutrient B.',s:['TDS 539 ppm (TDS probe)','Below 560: nutrient A, then B','Relays 21 and 22 run the dosers','TDS back in range, dose logged'],v:{tds:539},w:{tds:600},dose:'A + B',act:'dosing',c:[[-2,5,9],[-5,1,1.5]]}];
+// ---- UI ----
+const sheet=$('#sheet');
+const tabs=[...document.querySelectorAll('#tabs button')],simEl=$('#sim');
+const NAR=!!window.speechSynthesis;let narOn=false,nid=0,pov=false,mode=0,st=[0,0],fs=0,ft=0,bt=0,autoOn=false,time=0,tweenUntil=0,lit=[],glowUntil=0,tipT=0;
+const tg=V(0,2,0),cp=V(12,9,13);cam.position.copy(cp);ctl.target.copy(tg);
+const aspect=()=>innerWidth/innerHeight;
+function focus(c){if(pov)return;const k=aspect()<1.2?Math.min(2.1,1.3/aspect()):1,t=V(...c[1]);tg.copy(t);cp.copy(V(...c[0]).sub(t).multiplyScalar(k).add(t));tweenUntil=time+2.4}
+function setGlow(names,until){lit.forEach(m=>m.material.emissive&&m.material.emissive.setHex(0));lit=[];names.forEach(n=>G[n]&&lit.push(...G[n].userData.ms));glowUntil=until}
+function showTip(t,ms){const e=$('#tip');e.textContent=t;e.style.display='block';clearTimeout(tipT);tipT=setTimeout(()=>e.style.display='none',ms||3200)}
+const SL=[['t','Air temperature','°C',18,38,.1],['h','Humidity','%',30,90,1],['ph','pH','',5,8,.01],['tds','Nutrients (TDS)','ppm',300,900,1]];
+const TG=[['pump','Water pump'],['mist','Mist'],['spr','Sprinkler'],['fan','Cooling fan'],['auto','Automatic mode']];
+simEl.innerHTML=SL.map(([k,n,,a,b,s])=>`<div class="sl"><span>${n}</span><b id="v${k}"></b><input type="range" id="r${k}" min="${a}" max="${b}" step="${s}"></div>`).join('')+'<div id="btns">'+TG.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('')+'</div>';
+const fmt={t:v=>v.toFixed(1)+' °C',h:v=>v.toFixed(0)+' %',ph:v=>v.toFixed(2),tds:v=>v.toFixed(0)+' ppm'};
+SL.forEach(([k])=>$('#r'+k).addEventListener('input',e=>{S[k]=+e.target.value;rules();syncSim()}));
+simEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='auto')S.auto=S.auto?0:1;else{S[k]=S[k]?0:1;if(k==='fan'||k==='mist')S.auto=0}rules();syncSim()});
+function syncSim(){SL.forEach(([k])=>{const r=$('#r'+k);if(document.activeElement!==r)r.value=S[k];$('#v'+k).textContent=fmt[k](S[k])});
+simEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',!!S[b.dataset.k]));
+$('#chips').innerHTML=[['Pump '+(S.pump?'ON':'OFF'),S.pump],['Fan '+(S.fan?'ON':'OFF'),S.fan],['Mist '+(S.mist?'ON':'OFF'),S.mist],['Sprinkler '+(S.spr?'ON':'OFF'),S.spr],['Dosing: '+(S.dose||'idle'),S.dose]].map(([t,o])=>`<span class="ch${o?' on':''}">${t}</span>`).join('')}
+function readout(){$('#rd').textContent=`Air ${fmt.t(S.t)} · Humidity ${fmt.h(S.h)} · pH ${fmt.ph(S.ph)} · TDS ${fmt.tds(S.tds)}`}
+function flowStage(){const f=FLOW[st[1]];Object.assign(S,BASE,{pump:1,fan:0,mist:0,spr:0,dose:'',auto:0});
+if(f.v)Object.assign(S,f.v);if(fs>=3&&f.w)Object.assign(S,f.w);
+if(fs>=2&&fs<4){if(f.fan)S.fan=1;if(f.mist)S.mist=1;if(f.dose)S.dose=f.dose}
+if(fs===3){S.fan=f.fan?1:0;S.mist=f.mist?1:0;S.dose=''}
+$('#tx').innerHTML=f.x+'<br><b>'+STG[fs]+':</b> '+f.s[fs];
+$('#chips').innerHTML=STG.map((n,i)=>`<span class="ch${i===fs?' on':''}">${i+1} ${n}</span>`).join('');
+setGlow([['sensors'],['box'],[f.act],['wifi']][fs],Infinity);readout()}
+function show(){const M=mode;tabs.forEach((b,i)=>b.classList.toggle('on',i===M));
+simEl.classList.toggle('hide',M!==2);$('#rd').classList.toggle('hide',M===0);$('#nav').classList.toggle('hide',M===2);$('#auto').classList.toggle('hide',M===2);$('#nar').classList.toggle('hide',M===2||!NAR);
+if(M===0){const s=BUILD[st[0]];$('#cnt').textContent=`Step ${st[0]+1} of ${BUILD.length}`;$('#ti').textContent=s.t;$('#tx').textContent=s.x;
+$('#chips').innerHTML=BUILD.map((b,i)=>`<span class="ch${i<=st[0]?' on':''}">${b.chip}</span>`).join('');
+for(const n in G)G[n].userData.tp=GS[n]<=st[0]?1:0;Object.assign(S,BASE,{pump:1,fan:0,mist:0,spr:0,dose:'',auto:0});setGlow(s.g,time+2.2);focus(s.c);
+$('#pv').disabled=st[0]===0;$('#nx').disabled=st[0]===BUILD.length-1}
+else if(M===1){const f=FLOW[st[1]];for(const n in G)G[n].userData.tp=1;$('#cnt').textContent=`Flow ${st[1]+1} of ${FLOW.length}`;$('#ti').textContent=f.t;fs=0;ft=0;flowStage();focus(f.c);
+$('#pv').disabled=st[1]===0;$('#nx').disabled=st[1]===FLOW.length-1}
+else{for(const n in G)G[n].userData.tp=1;$('#cnt').textContent='Live simulation';$('#ti').textContent='Try it live';
+$('#tx').textContent='Drag a slider past a limit and watch the ESP32 react: fan above 30 °C, mist under 60 %, pH-down above 6.5, nutrients A + B under 560 ppm.';
+Object.assign(S,{t:29.5,h:62,ph:6.4,tds:600,pump:1,fan:0,mist:0,spr:0,dose:'',auto:1});rules();setGlow([],0);focus([[11,8,12],[0,2,0]]);syncSim();readout()}}
+tabs.forEach((b,i)=>b.onclick=()=>{stopNar();mode=i;bt=0;show()});
+$('#nx').onclick=()=>{stopNar();st[mode]++;bt=0;show()};$('#pv').onclick=()=>{stopNar();st[mode]--;bt=0;show()};
+$('#auto').onclick=e=>{autoOn=!autoOn;e.currentTarget.classList.toggle('on',autoOn);e.currentTarget.textContent=autoOn?'Pause':'Auto-play';bt=0};
+// inside (first-person) view: stand in the front aisle and look around
+const EYE=V(-1,1.6,3.7),LOOK=V(0,-.04,-.1);
+function setPov(on){pov=on;$('#pov').classList.toggle('on',on);$('#pov').textContent=on?'Outside view':'Inside view';$('#walk').classList.toggle('hide',!on);
+if(on){ctl.minDistance=ctl.maxDistance=.1;ctl.enableZoom=false;ctl.enablePan=false;ctl.maxPolarAngle=Math.PI*.95;
+cam.position.copy(EYE);ctl.target.copy(EYE).add(LOOK);tweenUntil=0;showTip('Drag to look around. Use the arrows to walk along the aisle.')}
+else{ctl.minDistance=3;ctl.maxDistance=60;ctl.enableZoom=true;ctl.enablePan=true;ctl.maxPolarAngle=1.5;show()}
+resize()}
+$('#pov').onclick=()=>setPov(!pov);
+const walk=d=>{if(!pov)return;const x=clamp(cam.position.x+d,-2.6,4.6),dx=x-cam.position.x;cam.position.x+=dx;ctl.target.x+=dx};
+$('#wl').onclick=()=>walk(-1.2);$('#wr').onclick=()=>walk(1.2);
+// click a part to see what it is
+const ray=new THREE.Raycaster(),m2=new THREE.Vector2();let down=null;
+const vis=o=>{while(o){if(!o.visible)return false;o=o.parent}return true};
+R.domElement.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY,t:performance.now()});
+R.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6||performance.now()-down.t>400)return;
+m2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(m2,cam);
+const h=ray.intersectObjects(Object.values(G),true).find(i=>i.object.userData.info&&vis(i.object));if(h)showTip(h.object.userData.info)});
+function theme(){const c=new THREE.Color(css('--bg')||'#f2f6ee'),dark=c.r+c.g+c.b<1.2,top=dark?'#050d09':'#a9d3ee',hor=dark?'#12251b':'#e6f0e4';
+sc.background=cv(2,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,top);g.addColorStop(.6,hor);g.addColorStop(1,hor);x.fillStyle=g;x.fillRect(0,0,w,h)});
+sc.fog=new THREE.Fog(hor,45,110);gm.color.set(dark?0x3a5a45:0xffffff);sun.intensity=dark?.55:1.05}
+theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=pov?(w<h?88:74):42;
+const mn=sheet.classList.contains('min'),sh=sheet.getBoundingClientRect().height;if(pov)cam.clearViewOffset();else if(w<760)cam.setViewOffset(w,h,0,Math.round(sh/2),w,h);else cam.setViewOffset(w,h,mn?0:200,0,w,h);cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+// ---- loop ----
+let last=performance.now(),fanV=0,sync=0;const tmp=V(0,0,0),tgt=new THREE.Color(0xc8dc4a);
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
+if(time<tweenUntil){const a=1-Math.exp(-dt*3.5);cam.position.lerp(cp,a);ctl.target.lerp(tg,a)}
+ctl.update();
+for(const n in G){const g=G[n],u=g.userData;u.p+=(u.tp-u.p)*(1-Math.exp(-dt*4));g.visible=u.p>.02;g.position.y=n==='roof'?0:(1-u.p)*1.5}
+rm.forEach(m=>m.opacity=.5*G.roof.userData.p);
+if(lit.length){const kk=time<glowUntil?.22+.18*Math.sin(time*6):0;lit.forEach(m=>{if(m.material.emissive)m.material.emissive.copy(tgt).multiplyScalar(kk)});if(!kk)lit=[]}
+if(mode===1){ft+=dt;if(ft>1.8){ft=0;fs++;if(fs>3){if(autoOn&&!narOn&&st[1]<FLOW.length-1){st[1]++;show();fs=0;ft=0;return}if(autoOn&&!narOn){st[1]=0;show();return}fs=0}flowStage()}}
+if(mode===0&&autoOn&&!narOn){bt+=dt;if(bt>4.5){bt=0;st[0]=(st[0]+1)%BUILD.length;show()}}
+if(mode===2){rules();physics(dt);sync+=dt;if(sync>.2){sync=0;syncSim();readout()}}
+// animation
+fanV+=((S.fan?14:0)-fanV)*(1-Math.exp(-dt*2));blades.rotation.x+=fanV*dt;
+led.material.color.setHex(Math.sin(time*5)>0?0x7fff7f:0x2a6a2a);
+[S.dose==='A + B',S.dose==='A + B',S.dose==='pH-down'].forEach((on,i)=>dled[i].material.color.setHex(on&&Math.sin(time*8)>0?0xffffff:0x333333));
+wtex.offset.x-=dt*.15*S.pump;
+fpts.visible=!!S.pump&&G.tank.userData.p>.5;
+if(fpts.visible){let i=0;FLOWS.forEach((p,j)=>{for(let q=0;q<NF;q++){setp(fpts,i++,p.getPoint((q/NF+time*.1)%1))}});upd(fpts)}
+for(const [pp,nz,on,n,sp0,fall] of[[mist,NZ[0],S.mist,160,.5,1.5],[spray,NZ[1],S.spr,120,.35,1.6]]){pp.visible=!!on&&G.mist.userData.p>.5;
+if(pp.visible){for(let i=0;i<n;i++){const z=nz[i%nz.length],f=(i*.137+time*(pp===mist?.6:.9))%1;
+tmp.set(z[0]+Math.sin(i*2.3)*sp0*f,2.95-f*fall,z[1]+Math.cos(i*1.7)*sp0*f);setp(pp,i,tmp)}upd(pp)}}
+if(G.wifi.userData.p>.5){[L1,L2].forEach((p,i)=>dots[i].position.copy(p.getPoint((time*.25+i*.5)%1)))}
+R.render(sc,cam)}
+// voice narration (uses the device's built-in voices, a female one when available)
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+for(const re of[/Aria|Jenny|Ava|Emma|Sonia/i,/Samantha|Allison|Serena|Karen|Moira|Tessa|Victoria/i,/Zira|Hazel|Susan/i,/Google UK English Female|Google US English/i,/female|woman/i]){const v=vs.find(v=>re.test(v.name));if(v)return v}return vs[0]||null}
+function updNar(){$('#nar').textContent=narOn?'Stop':'Narrate';$('#nar').classList.toggle('on',narOn)}
+function stopNar(){if(!NAR||(!narOn&&!speechSynthesis.speaking))return;narOn=false;nid++;speechSynthesis.cancel();$('#tip').style.display='none';clearTimeout(tipT);updNar()}
+function say(t,cb){const id=++nid,u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=.95;u.pitch=1.15;
+showTip(t,120000);u.onend=()=>{if(id===nid&&narOn)setTimeout(()=>{if(id===nid&&narOn)cb()},500)};u.onerror=()=>{if(id===nid){narOn=false;updNar()}};speechSynthesis.speak(u)}
+const clean=t=>t.replace(/^\d+[a-e]?\.\s*/,'');
+function narStep(){if(!narOn)return;
+if(mode===0){const s=BUILD[st[0]];say(clean(s.t)+'. '+s.x,()=>{if(st[0]<BUILD.length-1){st[0]++;show();narStep()}else{mode=1;st[1]=0;show();narStep()}})}
+else{const f=FLOW[st[1]];say(clean(f.t)+'. '+f.x+' '+f.s.map((a,i)=>STG[i]+': '+a).join('. ')+'.',()=>{if(st[1]<FLOW.length-1){st[1]++;show();narStep()}else say('That is the full Plant Habitat automated greenhouse. Thank you for watching.',()=>{narOn=false;updNar();$('#tip').style.display='none'})})}}
+$('#nar').onclick=()=>{if(narOn){stopNar();return}speechSynthesis.cancel();narOn=true;autoOn=false;$('#auto').classList.remove('on');$('#auto').textContent='Auto-play';mode=0;st=[0,0];show();updNar();
+say('Welcome to Plant Habitat, an automated greenhouse. Let us build it step by step.',narStep)};
+if(NAR)speechSynthesis.getVoices();
+function setMin(m){sheet.classList.toggle('min',m);$('#col').textContent=m?'Show details':'Hide details';resize()}
+$('#col').onclick=()=>setMin(!sheet.classList.contains('min'));
+if(window.ResizeObserver)new ResizeObserver(resize).observe(sheet);
+setMin(innerWidth<760);
+show();requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
